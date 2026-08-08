@@ -1,0 +1,716 @@
+type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+
+interface RouteDoc {
+  method: HttpMethod;
+  path: string;
+  tag: string;
+  summary: string;
+  permission?: string;
+  body?: "json" | "multipart";
+  query?: boolean;
+}
+
+const route = (
+  method: HttpMethod,
+  path: string,
+  tag: string,
+  summary: string,
+  permission?: string,
+  body?: RouteDoc["body"],
+  query = false,
+): RouteDoc => ({ method, path, tag, summary, permission, body, query });
+
+const routes: RouteDoc[] = [
+  route("post", "/auth/login", "Autenticación", "Iniciar sesión", undefined, "json"),
+  route("post", "/auth/logout", "Autenticación", "Cerrar la sesión actual", "authenticated", "json"),
+  route("post", "/auth/refresh", "Autenticación", "Rotar tokens de sesión", undefined, "json"),
+  route("post", "/auth/forgot-password", "Autenticación", "Solicitar recuperación", undefined, "json"),
+  route(
+    "post",
+    "/auth/reset-password",
+    "Autenticación",
+    "Restablecer contraseña con token",
+    undefined,
+    "json",
+  ),
+  route("get", "/auth/me", "Autenticación", "Consultar perfil, roles y permisos", "authenticated"),
+  route("post", "/auth/change-password", "Autenticación", "Cambiar contraseña", "authenticated", "json"),
+
+  route("get", "/users", "Usuarios y permisos", "Listar usuarios", "users.view", undefined, true),
+  route(
+    "post",
+    "/users",
+    "Usuarios y permisos",
+    "Crear usuario y asignar roles",
+    "users.create + roles.manage",
+    "json",
+  ),
+  route("get", "/users/{id}", "Usuarios y permisos", "Consultar usuario", "users.view"),
+  route("patch", "/users/{id}", "Usuarios y permisos", "Editar usuario", "users.edit", "json"),
+  route("delete", "/users/{id}", "Usuarios y permisos", "Desactivar usuario", "users.deactivate"),
+  route("post", "/users/{id}/activate", "Usuarios y permisos", "Reactivar usuario", "users.edit"),
+  route(
+    "post",
+    "/users/{id}/reset-password",
+    "Usuarios y permisos",
+    "Establecer contraseña temporal",
+    "users.reset-password",
+    "json",
+  ),
+  route("get", "/roles", "Usuarios y permisos", "Listar roles y permisos", "users.view"),
+  route("post", "/roles", "Usuarios y permisos", "Crear rol", "roles.manage", "json"),
+  route("patch", "/roles/{id}", "Usuarios y permisos", "Editar rol", "roles.manage", "json"),
+  route(
+    "put",
+    "/roles/{id}/permissions",
+    "Usuarios y permisos",
+    "Reemplazar permisos del rol",
+    "roles.manage",
+    "json",
+  ),
+  route("get", "/permissions", "Usuarios y permisos", "Listar permisos", "roles.manage"),
+
+  route(
+    "get",
+    "/catalogs/{catalog}",
+    "Catálogos",
+    "Listar catálogo",
+    "{catalog}.view o catalogs.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/catalogs/{catalog}",
+    "Catálogos",
+    "Crear registro de catálogo",
+    "{catalog}.create o catalogs.manage",
+    "json",
+  ),
+  route(
+    "get",
+    "/catalogs/{catalog}/{id}",
+    "Catálogos",
+    "Consultar registro de catálogo",
+    "{catalog}.view o catalogs.view",
+  ),
+  route(
+    "patch",
+    "/catalogs/{catalog}/{id}",
+    "Catálogos",
+    "Editar registro de catálogo",
+    "{catalog}.edit o catalogs.manage",
+    "json",
+  ),
+  route(
+    "delete",
+    "/catalogs/{catalog}/{id}",
+    "Catálogos",
+    "Desactivar registro conservando historial",
+    "{catalog}.deactivate o catalogs.manage",
+  ),
+  route(
+    "post",
+    "/catalogs/{catalog}/{id}/activate",
+    "Catálogos",
+    "Reactivar registro",
+    "{catalog}.edit o catalogs.manage",
+  ),
+  route(
+    "get",
+    "/reference-catalogs/{group}",
+    "Catálogos",
+    "Listar catálogo configurable",
+    "catalogs.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/reference-catalogs/{group}",
+    "Catálogos",
+    "Crear valor configurable",
+    "catalogs.manage",
+    "json",
+  ),
+  route(
+    "patch",
+    "/reference-catalogs/{group}/{id}",
+    "Catálogos",
+    "Editar valor configurable",
+    "catalogs.manage",
+    "json",
+  ),
+  route(
+    "delete",
+    "/reference-catalogs/{group}/{id}",
+    "Catálogos",
+    "Desactivar valor configurable",
+    "catalogs.manage",
+  ),
+
+  route("get", "/purchases", "Adquisiciones", "Listar adquisiciones", "purchases.view", undefined, true),
+  route(
+    "post",
+    "/purchases",
+    "Adquisiciones",
+    "Crear adquisición con productos y totales calculados",
+    "purchases.create",
+    "json",
+  ),
+  route("get", "/purchases/{id}", "Adquisiciones", "Consultar adquisición y recepciones", "purchases.view"),
+  route("put", "/purchases/{id}", "Adquisiciones", "Editar adquisición versionada", "purchases.edit", "json"),
+  route("post", "/purchases/{id}/register", "Adquisiciones", "Registrar adquisición", "purchases.edit"),
+  route("post", "/purchases/{id}/confirm", "Adquisiciones", "Confirmar adquisición", "purchases.approve"),
+  route(
+    "post",
+    "/purchases/{id}/cancel",
+    "Adquisiciones",
+    "Anular adquisición con motivo",
+    "purchases.cancel",
+    "json",
+  ),
+  route(
+    "get",
+    "/supplier-returns",
+    "Adquisiciones",
+    "Listar devoluciones al proveedor",
+    "supplier-returns.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/supplier-returns",
+    "Adquisiciones",
+    "Registrar devolución de dañados o rechazados",
+    "supplier-returns.create",
+    "json",
+  ),
+  route(
+    "get",
+    "/supplier-returns/{id}",
+    "Adquisiciones",
+    "Consultar devolución al proveedor",
+    "supplier-returns.view",
+  ),
+  route(
+    "post",
+    "/supplier-returns/{id}/cancel",
+    "Adquisiciones",
+    "Anular devolución al proveedor",
+    "supplier-returns.cancel",
+    "json",
+  ),
+
+  route(
+    "get",
+    "/inventory/entries",
+    "Recepciones e inventario",
+    "Listar recepciones",
+    "entries.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/inventory/entries",
+    "Recepciones e inventario",
+    "Registrar recepción total, parcial o con incidencias",
+    "entries.create",
+    "json",
+  ),
+  route("get", "/inventory/entries/{id}", "Recepciones e inventario", "Consultar recepción", "entries.view"),
+  route(
+    "post",
+    "/inventory/entries/{id}/confirm",
+    "Recepciones e inventario",
+    "Confirmar ingreso y afectar inventario",
+    "entries.confirm",
+  ),
+  route(
+    "post",
+    "/inventory/entries/{id}/cancel",
+    "Recepciones e inventario",
+    "Anular recepción en borrador",
+    "entries.cancel",
+    "json",
+  ),
+  route(
+    "get",
+    "/inventory/assets",
+    "Recepciones e inventario",
+    "Listar bienes",
+    "inventory.view",
+    undefined,
+    true,
+  ),
+  route(
+    "get",
+    "/inventory/assets/{id}",
+    "Recepciones e inventario",
+    "Consultar bien e historial integral",
+    "inventory.view",
+  ),
+  route(
+    "patch",
+    "/inventory/assets/{id}",
+    "Recepciones e inventario",
+    "Editar ficha versionada del bien",
+    "inventory.edit",
+    "json",
+  ),
+  route(
+    "post",
+    "/inventory/assets/{id}/reserve",
+    "Recepciones e inventario",
+    "Reservar bien disponible",
+    "inventory.reserve",
+    "json",
+  ),
+  route(
+    "post",
+    "/inventory/assets/{id}/release",
+    "Recepciones e inventario",
+    "Liberar reserva",
+    "inventory.reserve",
+    "json",
+  ),
+  route(
+    "get",
+    "/inventory/supplies",
+    "Recepciones e inventario",
+    "Listar existencias",
+    "inventory.view",
+    undefined,
+    true,
+  ),
+  route(
+    "get",
+    "/inventory/supplies/{id}",
+    "Recepciones e inventario",
+    "Consultar suministro y kardex",
+    "inventory.view",
+  ),
+  route(
+    "patch",
+    "/inventory/supplies/{id}",
+    "Recepciones e inventario",
+    "Editar suministro sin alterar existencias",
+    "inventory.edit",
+    "json",
+  ),
+  route(
+    "post",
+    "/inventory/adjustments",
+    "Recepciones e inventario",
+    "Ajustar existencias con autorización separada",
+    "inventory.adjust",
+    "json",
+  ),
+  route(
+    "get",
+    "/inventory/movements",
+    "Recepciones e inventario",
+    "Consultar kardex inmutable",
+    "movements.view",
+    undefined,
+    true,
+  ),
+
+  route(
+    "get",
+    "/deliveries",
+    "Entregas y devoluciones",
+    "Listar entregas",
+    "deliveries.view",
+    undefined,
+    true,
+  ),
+  route("post", "/deliveries", "Entregas y devoluciones", "Crear entrega", "deliveries.create", "json"),
+  route("get", "/deliveries/{id}", "Entregas y devoluciones", "Consultar entrega", "deliveries.view"),
+  route(
+    "post",
+    "/deliveries/{id}/submit",
+    "Entregas y devoluciones",
+    "Enviar entrega a confirmación",
+    "deliveries.create",
+  ),
+  route(
+    "post",
+    "/deliveries/{id}/confirm",
+    "Entregas y devoluciones",
+    "Confirmar entrega y afectar inventario",
+    "deliveries.confirm",
+  ),
+  route(
+    "post",
+    "/deliveries/{id}/returns",
+    "Entregas y devoluciones",
+    "Registrar devolución total o parcial",
+    "returns.create",
+    "json",
+  ),
+  route(
+    "post",
+    "/deliveries/{id}/cancel",
+    "Entregas y devoluciones",
+    "Anular entrega no ejecutada",
+    "deliveries.cancel",
+    "json",
+  ),
+  route("get", "/returns", "Entregas y devoluciones", "Listar devoluciones", "returns.view", undefined, true),
+  route("get", "/returns/{id}", "Entregas y devoluciones", "Consultar devolución", "returns.view"),
+
+  route("get", "/transfers", "Traslados", "Listar traslados", "transfers.view", undefined, true),
+  route("post", "/transfers", "Traslados", "Solicitar traslado", "transfers.create", "json"),
+  route("get", "/transfers/{id}", "Traslados", "Consultar traslado", "transfers.view"),
+  route("post", "/transfers/{id}/authorize", "Traslados", "Autorizar traslado", "transfers.approve"),
+  route("post", "/transfers/{id}/complete", "Traslados", "Completar traslado", "transfers.execute"),
+  route("post", "/transfers/{id}/reject", "Traslados", "Rechazar traslado", "transfers.approve", "json"),
+  route(
+    "post",
+    "/transfers/{id}/cancel",
+    "Traslados",
+    "Anular traslado y restaurar el bien",
+    "transfers.cancel",
+    "json",
+  ),
+
+  route("get", "/loans", "Préstamos", "Listar préstamos y vencimientos", "loans.view", undefined, true),
+  route("post", "/loans", "Préstamos", "Registrar préstamo temporal", "loans.create", "json"),
+  route("get", "/loans/{id}", "Préstamos", "Consultar préstamo", "loans.view"),
+  route(
+    "post",
+    "/loans/{id}/return",
+    "Préstamos",
+    "Registrar devolución del préstamo",
+    "loans.return",
+    "json",
+  ),
+  route(
+    "post",
+    "/loans/{id}/cancel",
+    "Préstamos",
+    "Anular préstamo y restaurar el bien",
+    "loans.cancel",
+    "json",
+  ),
+
+  route("get", "/maintenance", "Mantenimiento", "Listar mantenimientos", "maintenance.view", undefined, true),
+  route("post", "/maintenance", "Mantenimiento", "Solicitar mantenimiento", "maintenance.create", "json"),
+  route("get", "/maintenance/{id}", "Mantenimiento", "Consultar mantenimiento", "maintenance.view"),
+  route(
+    "post",
+    "/maintenance/{id}/authorize",
+    "Mantenimiento",
+    "Autorizar mantenimiento",
+    "maintenance.approve",
+  ),
+  route(
+    "post",
+    "/maintenance/{id}/start",
+    "Mantenimiento",
+    "Registrar salida al taller",
+    "maintenance.execute",
+  ),
+  route(
+    "post",
+    "/maintenance/{id}/complete",
+    "Mantenimiento",
+    "Finalizar mantenimiento y retornar bien",
+    "maintenance.complete",
+    "json",
+  ),
+  route(
+    "post",
+    "/maintenance/{id}/cancel",
+    "Mantenimiento",
+    "Cancelar mantenimiento y restaurar estado",
+    "maintenance.cancel",
+    "json",
+  ),
+
+  route("get", "/disposals", "Bajas", "Listar procesos de baja", "disposals.view", undefined, true),
+  route("post", "/disposals", "Bajas", "Solicitar baja lógica", "disposals.create", "json"),
+  route("get", "/disposals/{id}", "Bajas", "Consultar proceso de baja", "disposals.view"),
+  route("post", "/disposals/{id}/authorize", "Bajas", "Autorizar baja", "disposals.approve", "json"),
+  route("post", "/disposals/{id}/reject", "Bajas", "Rechazar baja", "disposals.approve", "json"),
+  route(
+    "post",
+    "/disposals/{id}/complete",
+    "Bajas",
+    "Ejecutar baja definitiva",
+    "disposals.complete",
+    "json",
+  ),
+
+  route(
+    "get",
+    "/physical-inventories",
+    "Inventario físico",
+    "Listar jornadas",
+    "audits.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/physical-inventories",
+    "Inventario físico",
+    "Crear jornada y snapshot esperado",
+    "audits.create",
+    "json",
+  ),
+  route(
+    "get",
+    "/physical-inventories/{id}",
+    "Inventario físico",
+    "Consultar jornada y diferencias",
+    "audits.view",
+  ),
+  route(
+    "patch",
+    "/physical-inventories/{id}/items/{itemId}",
+    "Inventario físico",
+    "Registrar conteo de un renglón",
+    "audits.count",
+    "json",
+  ),
+  route(
+    "post",
+    "/physical-inventories/{id}/unexpected-items",
+    "Inventario físico",
+    "Registrar sobrante o bien inesperado",
+    "audits.count",
+    "json",
+  ),
+  route(
+    "post",
+    "/physical-inventories/{id}/submit",
+    "Inventario físico",
+    "Enviar conteo completo a autorización",
+    "audits.count",
+  ),
+  route(
+    "post",
+    "/physical-inventories/{id}/close",
+    "Inventario físico",
+    "Autorizar ajustes y cerrar jornada",
+    "audits.approve",
+  ),
+  route(
+    "post",
+    "/physical-inventories/{id}/cancel",
+    "Inventario físico",
+    "Anular jornada",
+    "audits.cancel",
+    "json",
+  ),
+
+  route(
+    "get",
+    "/attachments",
+    "Adjuntos",
+    "Listar documentos vinculados",
+    "attachments.view",
+    undefined,
+    true,
+  ),
+  route(
+    "post",
+    "/attachments",
+    "Adjuntos",
+    "Cargar o reemplazar documento validado",
+    "attachments.upload",
+    "multipart",
+  ),
+  route(
+    "get",
+    "/attachments/{id}/download",
+    "Adjuntos",
+    "Descargar documento y auditar acceso",
+    "attachments.download",
+  ),
+  route(
+    "delete",
+    "/attachments/{id}",
+    "Adjuntos",
+    "Retirar documento conservando trazabilidad",
+    "attachments.delete",
+  ),
+  route("get", "/notifications", "Notificaciones", "Listar notificaciones", "authenticated", undefined, true),
+  route(
+    "post",
+    "/notifications/{id}/read",
+    "Notificaciones",
+    "Marcar notificación como leída",
+    "authenticated",
+  ),
+  route("post", "/notifications/read-all", "Notificaciones", "Marcar todas como leídas", "authenticated"),
+  route(
+    "get",
+    "/reports/{type}",
+    "Reportes",
+    "Consultar o exportar reporte",
+    "reports.view",
+    undefined,
+    true,
+  ),
+  route("get", "/audit-logs", "Bitácora", "Consultar bitácora inmutable", "audit.view", undefined, true),
+  route("get", "/dashboard", "Panel", "Consultar indicadores con alcance efectivo", "dashboard.view"),
+  route(
+    "get",
+    "/frontend/bootstrap",
+    "Panel",
+    "Cargar DTO inicial compatible con el frontend",
+    "authenticated",
+  ),
+  route("get", "/settings", "Configuración", "Listar configuración institucional", "settings.view"),
+  route(
+    "put",
+    "/settings/{key}",
+    "Configuración",
+    "Actualizar configuración y auditar cambio",
+    "settings.edit",
+    "json",
+  ),
+];
+
+const pathParameters = (path: string) =>
+  [...path.matchAll(/\{([^}]+)\}/g)].map((match) => ({
+    name: match[1],
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  }));
+
+const queryParameters = [
+  { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+  { name: "pageSize", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+  { name: "search", in: "query", schema: { type: "string", maxLength: 120 } },
+  { name: "status", in: "query", schema: { type: "string" } },
+  { name: "from", in: "query", schema: { type: "string", format: "date-time" } },
+  { name: "to", in: "query", schema: { type: "string", format: "date-time" } },
+];
+
+const paths = routes.reduce<Record<string, Record<string, unknown>>>((document, item) => {
+  const parameters = [...pathParameters(item.path), ...(item.query ? queryParameters : [])];
+  document[item.path] ??= {};
+  document[item.path]![item.method] = {
+    tags: [item.tag],
+    summary: item.summary,
+    operationId: `${item.method}-${item.path}`.replace(/[^a-zA-Z0-9]+/g, "-"),
+    security: item.permission ? [{ bearerAuth: [] }] : [],
+    "x-permission": item.permission ?? "public",
+    ...(parameters.length ? { parameters } : {}),
+    ...(item.body
+      ? {
+          requestBody: {
+            required: true,
+            content: {
+              [item.body === "multipart" ? "multipart/form-data" : "application/json"]: {
+                schema:
+                  item.body === "multipart"
+                    ? { $ref: "#/components/schemas/AttachmentUpload" }
+                    : { $ref: "#/components/schemas/RequestPayload" },
+              },
+            },
+          },
+        }
+      : {}),
+    responses: {
+      "200": {
+        description: "Operación exitosa",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Success" } } },
+      },
+      ...(item.method === "post"
+        ? {
+            "201": {
+              description: "Registro creado",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/Success" } } },
+            },
+          }
+        : {}),
+      "401": { $ref: "#/components/responses/Unauthorized" },
+      "403": { $ref: "#/components/responses/Forbidden" },
+      "422": { $ref: "#/components/responses/ValidationError" },
+    },
+  };
+  return document;
+}, {});
+
+export const openApiDocument = {
+  openapi: "3.0.3",
+  info: {
+    title: "SIMABI API",
+    version: "1.1.0",
+    description:
+      "API transaccional auditada del Sistema Municipal de Administración de Bienes e Inventarios. Las rutas indican el permiso efectivo en x-permission.",
+  },
+  servers: [{ url: "/api/v1", description: "Servidor actual" }],
+  tags: [...new Set(routes.map((item) => item.tag))].map((name) => ({ name })),
+  components: {
+    securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
+    schemas: {
+      RequestPayload: {
+        type: "object",
+        description:
+          "El DTO exacto y sus validaciones se muestran en los ejemplos de cada módulo del README.",
+        additionalProperties: true,
+      },
+      AttachmentUpload: {
+        type: "object",
+        required: ["file", "entityType", "entityId", "kind"],
+        properties: {
+          file: { type: "string", format: "binary" },
+          entityType: { type: "string" },
+          entityId: { type: "string", format: "uuid" },
+          kind: { type: "string" },
+          replaceId: { type: "string", format: "uuid" },
+        },
+      },
+      Success: {
+        type: "object",
+        required: ["success", "data"],
+        properties: {
+          success: { type: "boolean", example: true },
+          data: {},
+          meta: { type: "object" },
+          pagination: { type: "object" },
+        },
+      },
+      Error: {
+        type: "object",
+        required: ["success", "error"],
+        properties: {
+          success: { type: "boolean", example: false },
+          error: {
+            type: "object",
+            required: ["code", "message"],
+            properties: {
+              code: { type: "string", example: "VALIDATION_ERROR" },
+              message: { type: "string" },
+              details: {},
+            },
+          },
+        },
+      },
+    },
+    responses: {
+      Unauthorized: {
+        description: "Sesión ausente, inválida o vencida",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+      },
+      Forbidden: {
+        description: "Permiso insuficiente o alcance departamental inválido",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+      },
+      ValidationError: {
+        description: "Datos o transición de estado inválidos",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+      },
+    },
+  },
+  paths,
+} as const;

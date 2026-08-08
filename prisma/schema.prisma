@@ -1,0 +1,1161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum PurchaseStatus {
+  DRAFT
+  REGISTERED
+  CONFIRMED
+  PARTIALLY_ENTERED
+  ENTERED
+  CANCELLED
+}
+
+enum ItemKind {
+  ASSET
+  SUPPLY
+}
+
+enum AssetStatus {
+  AVAILABLE
+  RESERVED
+  ASSIGNED
+  LOANED
+  IN_TRANSFER
+  IN_REVIEW
+  IN_MAINTENANCE
+  DAMAGED
+  LOST
+  STOLEN
+  DISPOSAL_PENDING
+  DISPOSED
+}
+
+enum PhysicalCondition {
+  NEW
+  GOOD
+  FAIR
+  BAD
+  UNSERVICEABLE
+}
+
+enum EntryStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum SupplierReturnStatus {
+  REGISTERED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  DRAFT
+  PENDING
+  DELIVERED
+  RECEIVED
+  PARTIALLY_RETURNED
+  RETURNED
+  CANCELLED
+}
+
+enum TransferStatus {
+  REQUESTED
+  AUTHORIZED
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum ReturnDestination {
+  AVAILABLE
+  REVIEW
+  MAINTENANCE
+  DISPOSAL_PROCESS
+}
+
+enum MaintenanceStatus {
+  REQUESTED
+  AUTHORIZED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DisposalStatus {
+  REQUESTED
+  UNDER_REVIEW
+  AUTHORIZED
+  REJECTED
+  COMPLETED
+}
+
+enum LoanStatus {
+  ACTIVE
+  OVERDUE
+  RETURNED
+  CANCELLED
+}
+
+enum PhysicalInventoryStatus {
+  DRAFT
+  IN_PROGRESS
+  PENDING_AUTHORIZATION
+  CLOSED
+  CANCELLED
+}
+
+enum MovementType {
+  ENTRY
+  EXIT
+  DELIVERY
+  RETURN
+  TRANSFER
+  LOAN
+  LOAN_RETURN
+  MAINTENANCE_OUT
+  MAINTENANCE_RETURN
+  DISPOSAL
+  ADJUSTMENT
+  RESERVATION
+}
+
+enum NotificationType {
+  PURCHASE_PENDING
+  LOW_STOCK
+  TRANSFER_PENDING
+  RETURN_PENDING
+  MAINTENANCE_PENDING
+  DISPOSAL_REQUEST
+  MISSING_DOCUMENT
+  USER_BLOCKED
+  DELIVERY_PENDING
+  LOAN_OVERDUE
+  SYSTEM
+}
+
+enum AttachmentKind {
+  INVOICE
+  NPG
+  PURCHASE_ORDER
+  PHOTO
+  DELIVERY_RECORD
+  RETURN_RECORD
+  MAINTENANCE_REPORT
+  DISPOSAL_RECORD
+  AUDIT_EVIDENCE
+  OTHER
+}
+
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  firstName          String     @db.VarChar(100)
+  lastName           String     @db.VarChar(100)
+  username           String     @unique @db.VarChar(80)
+  email              String     @unique @db.VarChar(180)
+  passwordHash       String     @db.VarChar(255)
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(true)
+  failedAttempts     Int        @default(0)
+  lockedUntil        DateTime?  @db.Timestamptz(3)
+  lastAccessAt       DateTime?  @db.Timestamptz(3)
+  departmentId       String?    @db.Uuid
+  employeeId         String?    @unique @db.Uuid
+  createdById        String?    @db.Uuid
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?  @db.Timestamptz(3)
+
+  department               Department?             @relation("DepartmentUsers", fields: [departmentId], references: [id])
+  employee                 Employee?               @relation("EmployeeUser", fields: [employeeId], references: [id])
+  createdBy                User?                   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers             User[]                  @relation("UserCreatedBy")
+  userRoles                UserRole[]
+  assignedRoleGrants       UserRole[]              @relation("RoleAssignedBy")
+  sessions                 Session[]
+  passwordResetTokens      PasswordResetToken[]
+  createdPurchases         Purchase[]              @relation("PurchaseCreatedBy")
+  confirmedPurchases       Purchase[]              @relation("PurchaseConfirmedBy")
+  cancelledPurchases       Purchase[]              @relation("PurchaseCancelledBy")
+  receivedEntries          InventoryEntry[]        @relation("EntryReceivedBy")
+  cancelledEntries         InventoryEntry[]        @relation("EntryCancelledBy")
+  createdSupplierReturns   SupplierReturn[]        @relation("SupplierReturnCreatedBy")
+  cancelledSupplierReturns SupplierReturn[]        @relation("SupplierReturnCancelledBy")
+  movements                InventoryMovement[]     @relation("MovementPerformedBy")
+  authorizedMovements      InventoryMovement[]     @relation("MovementAuthorizedBy")
+  deliveredDeliveries      Delivery[]              @relation("DeliveryDeliveredBy")
+  confirmedDeliveries      Delivery[]              @relation("DeliveryConfirmedBy")
+  cancelledDeliveries      Delivery[]              @relation("DeliveryCancelledBy")
+  requestedTransfers       Transfer[]              @relation("TransferRequestedBy")
+  authorizedTransfers      Transfer[]              @relation("TransferAuthorizedBy")
+  performedTransfers       Transfer[]              @relation("TransferPerformedBy")
+  cancelledTransfers       Transfer[]              @relation("TransferCancelledBy")
+  receivedReturns          ReturnRecord[]          @relation("ReturnReceivedBy")
+  requestedMaintenance     MaintenanceRecord[]     @relation("MaintenanceRequestedBy")
+  authorizedMaintenance    MaintenanceRecord[]     @relation("MaintenanceAuthorizedBy")
+  cancelledMaintenance     MaintenanceRecord[]     @relation("MaintenanceCancelledBy")
+  requestedDisposals       Disposal[]              @relation("DisposalRequestedBy")
+  authorizedDisposals      Disposal[]              @relation("DisposalAuthorizedBy")
+  finalizedDisposals       Disposal[]              @relation("DisposalFinalizedBy")
+  deliveredLoans           Loan[]                  @relation("LoanDeliveredBy")
+  returnedLoans            Loan[]                  @relation("LoanReturnedBy")
+  cancelledLoans           Loan[]                  @relation("LoanCancelledBy")
+  countedInventories       PhysicalInventory[]     @relation("InventoryResponsible")
+  authorizedInventories    PhysicalInventory[]     @relation("InventoryAuthorizedBy")
+  cancelledInventories     PhysicalInventory[]     @relation("InventoryCancelledBy")
+  countedInventoryItems    PhysicalInventoryItem[] @relation("InventoryItemCountedBy")
+  attachments              Attachment[]
+  notifications            Notification[]
+  auditLogs                AuditLog[]
+  updatedSettings          Setting[]               @relation("SettingUpdatedBy")
+
+  @@index([departmentId])
+  @@index([status, deletedAt])
+  @@index([lastName, firstName])
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(80)
+  name        String           @unique @db.VarChar(120)
+  description String?          @db.VarChar(500)
+  isSystem    Boolean          @default(false)
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique @db.VarChar(120)
+  module      String           @db.VarChar(80)
+  description String?          @db.VarChar(300)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  roles       RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId         String   @db.Uuid
+  roleId         String   @db.Uuid
+  assignedBy     String?  @db.Uuid
+  assignedAt     DateTime @default(now()) @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedByUser User?    @relation("RoleAssignedBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique @db.VarChar(128)
+  expiresAt        DateTime  @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  ipAddress        String?   @db.VarChar(64)
+  userAgent        String?   @db.VarChar(500)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(128)
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Department {
+  id                   String              @id @default(uuid()) @db.Uuid
+  code                 String              @unique @db.VarChar(30)
+  name                 String              @unique @db.VarChar(180)
+  description          String?             @db.VarChar(500)
+  managerId            String?             @db.Uuid
+  location             String?             @db.VarChar(250)
+  phone                String?             @db.VarChar(40)
+  email                String?             @db.VarChar(180)
+  active               Boolean             @default(true)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime            @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?           @db.Timestamptz(3)
+  manager              Employee?           @relation("DepartmentManager", fields: [managerId], references: [id])
+  employees            Employee[]          @relation("DepartmentEmployees")
+  users                User[]              @relation("DepartmentUsers")
+  assets               Asset[]
+  supplies             Supply[]
+  deliveries           Delivery[]
+  outgoingTransfers    Transfer[]          @relation("TransferOriginDepartment")
+  incomingTransfers    Transfer[]          @relation("TransferDestinationDepartment")
+  returns              ReturnRecord[]
+  loans                Loan[]              @relation("LoanDepartment")
+  loansBeforeBorrowing Loan[]              @relation("LoanPreviousDepartment")
+  maintenanceRecords   MaintenanceRecord[] @relation("MaintenanceDepartment")
+  disposals            Disposal[]          @relation("DisposalDepartment")
+  physicalInventories  PhysicalInventory[]
+  outgoingMovements    InventoryMovement[] @relation("MovementOriginDepartment")
+  incomingMovements    InventoryMovement[] @relation("MovementDestinationDepartment")
+
+  @@index([active, deletedAt])
+  @@index([managerId])
+  @@map("departments")
+}
+
+model Employee {
+  id                           String         @id @default(uuid()) @db.Uuid
+  code                         String         @unique @db.VarChar(40)
+  firstName                    String         @db.VarChar(100)
+  lastName                     String         @db.VarChar(100)
+  dpi                          String?        @unique @db.VarChar(20)
+  position                     String         @db.VarChar(150)
+  departmentId                 String         @db.Uuid
+  email                        String?        @db.VarChar(180)
+  phone                        String?        @db.VarChar(40)
+  active                       Boolean        @default(true)
+  createdAt                    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt                    DateTime?      @db.Timestamptz(3)
+  department                   Department     @relation("DepartmentEmployees", fields: [departmentId], references: [id])
+  managedDepartments           Department[]   @relation("DepartmentManager")
+  user                         User?          @relation("EmployeeUser")
+  assets                       Asset[]
+  deliveries                   Delivery[]
+  outgoingTransfers            Transfer[]     @relation("TransferPreviousEmployee")
+  incomingTransfers            Transfer[]     @relation("TransferNewEmployee")
+  returns                      ReturnRecord[]
+  borrowedLoans                Loan[]         @relation("LoanBorrower")
+  previousLoanResponsibilities Loan[]         @relation("LoanPreviousResponsible")
+
+  @@index([departmentId, active])
+  @@index([lastName, firstName])
+  @@map("employees")
+}
+
+model Supplier {
+  id           String              @id @default(uuid()) @db.Uuid
+  nit          String              @unique @db.VarChar(30)
+  tradeName    String              @db.VarChar(180)
+  legalName    String              @db.VarChar(220)
+  address      String?             @db.VarChar(350)
+  phone        String?             @db.VarChar(40)
+  email        String?             @db.VarChar(180)
+  contact      String?             @db.VarChar(180)
+  observations String?             @db.Text
+  active       Boolean             @default(true)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?           @db.Timestamptz(3)
+  purchases    Purchase[]
+  maintenances MaintenanceRecord[]
+
+  @@index([tradeName])
+  @@index([active, deletedAt])
+  @@map("suppliers")
+}
+
+model Category {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(40)
+  name            String           @db.VarChar(160)
+  description     String?          @db.VarChar(500)
+  parentId        String?          @db.Uuid
+  sortOrder       Int              @default(0)
+  active          Boolean          @default(true)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?        @db.Timestamptz(3)
+  parent          Category?        @relation("CategoryTree", fields: [parentId], references: [id])
+  children        Category[]       @relation("CategoryTree")
+  purchaseDetails PurchaseDetail[]
+  assets          Asset[]
+  supplies        Supply[]
+
+  @@unique([parentId, name])
+  @@index([active, sortOrder])
+  @@map("categories")
+}
+
+model Brand {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String           @unique @db.VarChar(120)
+  active          Boolean          @default(true)
+  sortOrder       Int              @default(0)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?        @db.Timestamptz(3)
+  purchaseDetails PurchaseDetail[]
+  assets          Asset[]
+
+  @@index([active, sortOrder])
+  @@map("brands")
+}
+
+model Unit {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(20)
+  name            String           @unique @db.VarChar(100)
+  symbol          String           @db.VarChar(20)
+  active          Boolean          @default(true)
+  sortOrder       Int              @default(0)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?        @db.Timestamptz(3)
+  purchaseDetails PurchaseDetail[]
+  supplies        Supply[]
+
+  @@map("units")
+}
+
+model Warehouse {
+  id                  String              @id @default(uuid()) @db.Uuid
+  code                String              @unique @db.VarChar(30)
+  name                String              @unique @db.VarChar(160)
+  description         String?             @db.VarChar(500)
+  responsible         String?             @db.VarChar(180)
+  active              Boolean             @default(true)
+  createdAt           DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?           @db.Timestamptz(3)
+  locations           Location[]
+  assets              Asset[]
+  supplies            Supply[]
+  entries             InventoryEntry[]
+  physicalInventories PhysicalInventory[]
+
+  @@map("warehouses")
+}
+
+model Location {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  code                String                 @unique @db.VarChar(40)
+  name                String                 @db.VarChar(180)
+  description         String?                @db.VarChar(500)
+  warehouseId         String?                @db.Uuid
+  active              Boolean                @default(true)
+  sortOrder           Int                    @default(0)
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?              @db.Timestamptz(3)
+  warehouse           Warehouse?             @relation(fields: [warehouseId], references: [id])
+  assets              Asset[]
+  supplies            Supply[]
+  entryDetails        InventoryEntryDetail[]
+  deliveries          Delivery[]
+  outgoingTransfers   Transfer[]             @relation("TransferOriginLocation")
+  incomingTransfers   Transfer[]             @relation("TransferDestinationLocation")
+  physicalInventories PhysicalInventory[]
+
+  @@index([warehouseId, active])
+  @@map("locations")
+}
+
+model Purchase {
+  id                 String           @id @default(uuid()) @db.Uuid
+  code               String           @unique @db.VarChar(40)
+  supplierId         String           @db.Uuid
+  invoiceNumber      String           @db.VarChar(100)
+  invoiceSeries      String           @default("") @db.VarChar(60)
+  invoiceDate        DateTime         @db.Date
+  npg                String           @unique @db.VarChar(100)
+  purchaseDate       DateTime         @db.Date
+  subtotal           Decimal          @db.Decimal(14, 2)
+  taxTotal           Decimal          @default(0) @db.Decimal(14, 2)
+  total              Decimal          @db.Decimal(14, 2)
+  description        String?          @db.VarChar(500)
+  observations       String?          @db.Text
+  fundingSource      String?          @db.VarChar(180)
+  status             PurchaseStatus   @default(DRAFT)
+  version            Int              @default(1)
+  createdById        String           @db.Uuid
+  confirmedById      String?          @db.Uuid
+  confirmedAt        DateTime?        @db.Timestamptz(3)
+  cancelledById      String?          @db.Uuid
+  cancelledAt        DateTime?        @db.Timestamptz(3)
+  cancellationReason String?          @db.Text
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+  supplier           Supplier         @relation(fields: [supplierId], references: [id])
+  createdBy          User             @relation("PurchaseCreatedBy", fields: [createdById], references: [id])
+  confirmedBy        User?            @relation("PurchaseConfirmedBy", fields: [confirmedById], references: [id])
+  cancelledBy        User?            @relation("PurchaseCancelledBy", fields: [cancelledById], references: [id])
+  details            PurchaseDetail[]
+  entries            InventoryEntry[]
+  supplierReturns    SupplierReturn[]
+
+  @@unique([supplierId, invoiceNumber, invoiceSeries])
+  @@index([status, purchaseDate])
+  @@index([supplierId, invoiceDate])
+  @@map("purchases")
+}
+
+model PurchaseDetail {
+  id              String                 @id @default(uuid()) @db.Uuid
+  purchaseId      String                 @db.Uuid
+  sku             String                 @db.VarChar(60)
+  name            String                 @db.VarChar(220)
+  description     String?                @db.Text
+  itemKind        ItemKind
+  categoryId      String                 @db.Uuid
+  brandId         String?                @db.Uuid
+  unitId          String                 @db.Uuid
+  quantity        Decimal                @db.Decimal(14, 3)
+  unitPrice       Decimal                @db.Decimal(14, 2)
+  taxRate         Decimal                @default(0) @db.Decimal(5, 4)
+  subtotal        Decimal                @db.Decimal(14, 2)
+  enteredQuantity Decimal                @default(0) @db.Decimal(14, 3)
+  observations    String?                @db.Text
+  createdAt       DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime               @updatedAt @db.Timestamptz(3)
+  purchase        Purchase               @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  category        Category               @relation(fields: [categoryId], references: [id])
+  brand           Brand?                 @relation(fields: [brandId], references: [id])
+  unit            Unit                   @relation(fields: [unitId], references: [id])
+  entryDetails    InventoryEntryDetail[]
+  assets          Asset[]
+  supplies        Supply[]
+  supplierReturns SupplierReturn[]
+
+  @@unique([purchaseId, sku])
+  @@index([purchaseId])
+  @@index([categoryId, itemKind])
+  @@map("purchase_details")
+}
+
+model InventoryEntry {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  code               String                 @unique @db.VarChar(40)
+  purchaseId         String                 @db.Uuid
+  warehouseId        String                 @db.Uuid
+  receivedById       String                 @db.Uuid
+  receivedAt         DateTime               @db.Timestamptz(3)
+  status             EntryStatus            @default(DRAFT)
+  observations       String?                @db.Text
+  confirmedAt        DateTime?              @db.Timestamptz(3)
+  cancellationReason String?                @db.Text
+  cancelledById      String?                @db.Uuid
+  cancelledAt        DateTime?              @db.Timestamptz(3)
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @updatedAt @db.Timestamptz(3)
+  purchase           Purchase               @relation(fields: [purchaseId], references: [id])
+  warehouse          Warehouse              @relation(fields: [warehouseId], references: [id])
+  receivedBy         User                   @relation("EntryReceivedBy", fields: [receivedById], references: [id])
+  cancelledBy        User?                  @relation("EntryCancelledBy", fields: [cancelledById], references: [id])
+  details            InventoryEntryDetail[]
+
+  @@index([purchaseId, status])
+  @@index([warehouseId, status])
+  @@index([receivedAt])
+  @@map("inventory_entries")
+}
+
+model InventoryEntryDetail {
+  id               String                    @id @default(uuid()) @db.Uuid
+  entryId          String                    @db.Uuid
+  purchaseDetailId String                    @db.Uuid
+  locationId       String                    @db.Uuid
+  acceptedQuantity Decimal                   @db.Decimal(14, 3)
+  damagedQuantity  Decimal                   @default(0) @db.Decimal(14, 3)
+  rejectedQuantity Decimal                   @default(0) @db.Decimal(14, 3)
+  missingQuantity  Decimal                   @default(0) @db.Decimal(14, 3)
+  observations     String?                   @db.Text
+  entry            InventoryEntry            @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  purchaseDetail   PurchaseDetail            @relation(fields: [purchaseDetailId], references: [id])
+  location         Location                  @relation(fields: [locationId], references: [id])
+  assetSpecs       InventoryEntryAssetSpec[]
+  supplierReturns  SupplierReturn[]
+
+  @@unique([entryId, purchaseDetailId])
+  @@index([purchaseDetailId])
+  @@index([locationId])
+  @@map("inventory_entry_details")
+}
+
+model InventoryEntryAssetSpec {
+  id            String               @id @default(uuid()) @db.Uuid
+  entryDetailId String               @db.Uuid
+  serialNumber  String?              @unique @db.VarChar(160)
+  brand         String?              @db.VarChar(120)
+  model         String?              @db.VarChar(120)
+  features      String?              @db.Text
+  condition     PhysicalCondition    @default(NEW)
+  entryDetail   InventoryEntryDetail @relation(fields: [entryDetailId], references: [id], onDelete: Cascade)
+
+  @@index([entryDetailId])
+  @@map("inventory_entry_asset_specs")
+}
+
+model SupplierReturn {
+  id                 String               @id @default(uuid()) @db.Uuid
+  code               String               @unique @db.VarChar(40)
+  purchaseId         String               @db.Uuid
+  purchaseDetailId   String               @db.Uuid
+  entryDetailId      String               @db.Uuid
+  quantity           Decimal              @db.Decimal(14, 3)
+  reason             String               @db.VarChar(180)
+  observations       String?              @db.Text
+  returnedAt         DateTime             @db.Timestamptz(3)
+  status             SupplierReturnStatus @default(REGISTERED)
+  createdById        String               @db.Uuid
+  cancelledById      String?              @db.Uuid
+  cancelledAt        DateTime?            @db.Timestamptz(3)
+  cancellationReason String?              @db.Text
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  purchase           Purchase             @relation(fields: [purchaseId], references: [id])
+  purchaseDetail     PurchaseDetail       @relation(fields: [purchaseDetailId], references: [id])
+  entryDetail        InventoryEntryDetail @relation(fields: [entryDetailId], references: [id])
+  createdBy          User                 @relation("SupplierReturnCreatedBy", fields: [createdById], references: [id])
+  cancelledBy        User?                @relation("SupplierReturnCancelledBy", fields: [cancelledById], references: [id])
+
+  @@index([purchaseId, returnedAt])
+  @@index([purchaseDetailId, status])
+  @@index([entryDetailId, status])
+  @@map("supplier_returns")
+}
+
+model Asset {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  inventoryCode          String                  @unique @db.VarChar(60)
+  qrCode                 String                  @unique @db.VarChar(120)
+  name                   String                  @db.VarChar(220)
+  description            String?                 @db.Text
+  serialNumber           String?                 @unique @db.VarChar(160)
+  model                  String?                 @db.VarChar(120)
+  features               String?                 @db.Text
+  acquisitionValue       Decimal                 @db.Decimal(14, 2)
+  acquisitionDate        DateTime                @db.Date
+  physicalCondition      PhysicalCondition       @default(NEW)
+  administrativeStatus   AssetStatus             @default(AVAILABLE)
+  categoryId             String                  @db.Uuid
+  brandId                String?                 @db.Uuid
+  purchaseDetailId       String                  @db.Uuid
+  warehouseId            String                  @db.Uuid
+  locationId             String                  @db.Uuid
+  departmentId           String?                 @db.Uuid
+  responsibleEmployeeId  String?                 @db.Uuid
+  observations           String?                 @db.Text
+  version                Int                     @default(0)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                @updatedAt @db.Timestamptz(3)
+  deletedAt              DateTime?               @db.Timestamptz(3)
+  category               Category                @relation(fields: [categoryId], references: [id])
+  brand                  Brand?                  @relation(fields: [brandId], references: [id])
+  purchaseDetail         PurchaseDetail          @relation(fields: [purchaseDetailId], references: [id])
+  warehouse              Warehouse               @relation(fields: [warehouseId], references: [id])
+  location               Location                @relation(fields: [locationId], references: [id])
+  department             Department?             @relation(fields: [departmentId], references: [id])
+  responsibleEmployee    Employee?               @relation(fields: [responsibleEmployeeId], references: [id])
+  movements              InventoryMovement[]
+  deliveryItems          DeliveryItem[]
+  transfers              Transfer[]
+  returns                ReturnRecord[]
+  maintenances           MaintenanceRecord[]
+  disposals              Disposal[]
+  loans                  Loan[]
+  physicalInventoryItems PhysicalInventoryItem[]
+
+  @@index([administrativeStatus, deletedAt])
+  @@index([departmentId, responsibleEmployeeId])
+  @@index([warehouseId, locationId])
+  @@index([categoryId])
+  @@map("assets")
+}
+
+model Supply {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  code                   String                  @unique @db.VarChar(60)
+  name                   String                  @db.VarChar(220)
+  description            String?                 @db.Text
+  categoryId             String                  @db.Uuid
+  unitId                 String                  @db.Uuid
+  purchaseDetailId       String                  @db.Uuid
+  warehouseId            String                  @db.Uuid
+  locationId             String                  @db.Uuid
+  departmentId           String?                 @db.Uuid
+  stock                  Decimal                 @default(0) @db.Decimal(14, 3)
+  minimumStock           Decimal                 @default(0) @db.Decimal(14, 3)
+  active                 Boolean                 @default(true)
+  version                Int                     @default(0)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                @updatedAt @db.Timestamptz(3)
+  deletedAt              DateTime?               @db.Timestamptz(3)
+  category               Category                @relation(fields: [categoryId], references: [id])
+  unit                   Unit                    @relation(fields: [unitId], references: [id])
+  purchaseDetail         PurchaseDetail          @relation(fields: [purchaseDetailId], references: [id])
+  warehouse              Warehouse               @relation(fields: [warehouseId], references: [id])
+  location               Location                @relation(fields: [locationId], references: [id])
+  department             Department?             @relation(fields: [departmentId], references: [id])
+  movements              InventoryMovement[]
+  deliveryItems          DeliveryItem[]
+  returns                ReturnRecord[]
+  physicalInventoryItems PhysicalInventoryItem[]
+
+  @@unique([purchaseDetailId, warehouseId, locationId])
+  @@index([active, deletedAt])
+  @@index([warehouseId, locationId])
+  @@index([departmentId, active])
+  @@index([categoryId, active])
+  @@index([stock, minimumStock])
+  @@map("supplies")
+}
+
+model InventoryMovement {
+  id                      String       @id @default(uuid()) @db.Uuid
+  type                    MovementType
+  assetId                 String?      @db.Uuid
+  supplyId                String?      @db.Uuid
+  quantity                Decimal      @db.Decimal(14, 3)
+  previousBalance         Decimal?     @db.Decimal(14, 3)
+  newBalance              Decimal?     @db.Decimal(14, 3)
+  origin                  String?      @db.VarChar(250)
+  destination             String?      @db.VarChar(250)
+  reason                  String       @db.VarChar(700)
+  referenceType           String       @db.VarChar(80)
+  referenceId             String       @db.Uuid
+  performedById           String       @db.Uuid
+  authorizedById          String?      @db.Uuid
+  originDepartmentId      String?      @db.Uuid
+  destinationDepartmentId String?      @db.Uuid
+  occurredAt              DateTime     @default(now()) @db.Timestamptz(3)
+  asset                   Asset?       @relation(fields: [assetId], references: [id])
+  supply                  Supply?      @relation(fields: [supplyId], references: [id])
+  performedBy             User         @relation("MovementPerformedBy", fields: [performedById], references: [id])
+  authorizedBy            User?        @relation("MovementAuthorizedBy", fields: [authorizedById], references: [id])
+  originDepartment        Department?  @relation("MovementOriginDepartment", fields: [originDepartmentId], references: [id])
+  destinationDepartment   Department?  @relation("MovementDestinationDepartment", fields: [destinationDepartmentId], references: [id])
+
+  @@index([assetId, occurredAt])
+  @@index([supplyId, occurredAt])
+  @@index([type, occurredAt])
+  @@index([referenceType, referenceId])
+  @@index([originDepartmentId, occurredAt])
+  @@index([destinationDepartmentId, occurredAt])
+  @@map("inventory_movements")
+}
+
+model Delivery {
+  id                    String         @id @default(uuid()) @db.Uuid
+  code                  String         @unique @db.VarChar(40)
+  departmentId          String         @db.Uuid
+  employeeId            String?        @db.Uuid
+  destinationLocationId String         @db.Uuid
+  deliveredById         String         @db.Uuid
+  confirmedById         String?        @db.Uuid
+  recipientName         String         @db.VarChar(180)
+  deliveredAt           DateTime       @db.Timestamptz(3)
+  confirmedAt           DateTime?      @db.Timestamptz(3)
+  signedAt              DateTime?      @db.Timestamptz(3)
+  observations          String?        @db.Text
+  cancellationReason    String?        @db.Text
+  cancelledById         String?        @db.Uuid
+  cancelledAt           DateTime?      @db.Timestamptz(3)
+  status                DeliveryStatus @default(DRAFT)
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  department            Department     @relation(fields: [departmentId], references: [id])
+  employee              Employee?      @relation(fields: [employeeId], references: [id])
+  destinationLocation   Location       @relation(fields: [destinationLocationId], references: [id])
+  deliveredBy           User           @relation("DeliveryDeliveredBy", fields: [deliveredById], references: [id])
+  confirmedBy           User?          @relation("DeliveryConfirmedBy", fields: [confirmedById], references: [id])
+  cancelledBy           User?          @relation("DeliveryCancelledBy", fields: [cancelledById], references: [id])
+  items                 DeliveryItem[]
+  returns               ReturnRecord[]
+
+  @@index([departmentId, deliveredAt])
+  @@index([employeeId, status])
+  @@index([destinationLocationId])
+  @@map("deliveries")
+}
+
+model DeliveryItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  deliveryId       String   @db.Uuid
+  assetId          String?  @db.Uuid
+  supplyId         String?  @db.Uuid
+  quantity         Decimal  @db.Decimal(14, 3)
+  returnedQuantity Decimal  @default(0) @db.Decimal(14, 3)
+  observations     String?  @db.VarChar(500)
+  delivery         Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  asset            Asset?   @relation(fields: [assetId], references: [id])
+  supply           Supply?  @relation(fields: [supplyId], references: [id])
+
+  @@index([deliveryId])
+  @@index([assetId])
+  @@index([supplyId])
+  @@map("delivery_items")
+}
+
+model Transfer {
+  id                      String         @id @default(uuid()) @db.Uuid
+  code                    String         @unique @db.VarChar(40)
+  assetId                 String         @db.Uuid
+  originDepartmentId      String?        @db.Uuid
+  destinationDepartmentId String?        @db.Uuid
+  previousEmployeeId      String?        @db.Uuid
+  newEmployeeId           String?        @db.Uuid
+  originLocationId        String         @db.Uuid
+  destinationLocationId   String         @db.Uuid
+  reason                  String         @db.VarChar(700)
+  status                  TransferStatus @default(REQUESTED)
+  requestedById           String         @db.Uuid
+  authorizedById          String?        @db.Uuid
+  performedById           String?        @db.Uuid
+  cancelledById           String?        @db.Uuid
+  decisionReason          String?        @db.Text
+  requestedAt             DateTime       @default(now()) @db.Timestamptz(3)
+  authorizedAt            DateTime?      @db.Timestamptz(3)
+  completedAt             DateTime?      @db.Timestamptz(3)
+  cancelledAt             DateTime?      @db.Timestamptz(3)
+  asset                   Asset          @relation(fields: [assetId], references: [id])
+  originDepartment        Department?    @relation("TransferOriginDepartment", fields: [originDepartmentId], references: [id])
+  destinationDepartment   Department?    @relation("TransferDestinationDepartment", fields: [destinationDepartmentId], references: [id])
+  previousEmployee        Employee?      @relation("TransferPreviousEmployee", fields: [previousEmployeeId], references: [id])
+  newEmployee             Employee?      @relation("TransferNewEmployee", fields: [newEmployeeId], references: [id])
+  originLocation          Location       @relation("TransferOriginLocation", fields: [originLocationId], references: [id])
+  destinationLocation     Location       @relation("TransferDestinationLocation", fields: [destinationLocationId], references: [id])
+  requestedBy             User           @relation("TransferRequestedBy", fields: [requestedById], references: [id])
+  authorizedBy            User?          @relation("TransferAuthorizedBy", fields: [authorizedById], references: [id])
+  performedBy             User?          @relation("TransferPerformedBy", fields: [performedById], references: [id])
+  cancelledBy             User?          @relation("TransferCancelledBy", fields: [cancelledById], references: [id])
+
+  @@index([assetId, requestedAt])
+  @@index([status])
+  @@index([originDepartmentId, requestedAt])
+  @@index([destinationDepartmentId, requestedAt])
+  @@map("transfers")
+}
+
+model ReturnRecord {
+  id                String             @id @default(uuid()) @db.Uuid
+  code              String             @unique @db.VarChar(40)
+  deliveryId        String             @db.Uuid
+  assetId           String?            @db.Uuid
+  supplyId          String?            @db.Uuid
+  quantity          Decimal            @db.Decimal(14, 3)
+  employeeId        String?            @db.Uuid
+  departmentId      String             @db.Uuid
+  physicalCondition PhysicalCondition?
+  destination       ReturnDestination
+  reason            String             @db.VarChar(180)
+  observations      String?            @db.Text
+  receivedById      String             @db.Uuid
+  returnedAt        DateTime           @default(now()) @db.Timestamptz(3)
+  delivery          Delivery           @relation(fields: [deliveryId], references: [id])
+  asset             Asset?             @relation(fields: [assetId], references: [id])
+  supply            Supply?            @relation(fields: [supplyId], references: [id])
+  employee          Employee?          @relation(fields: [employeeId], references: [id])
+  department        Department         @relation(fields: [departmentId], references: [id])
+  receivedBy        User               @relation("ReturnReceivedBy", fields: [receivedById], references: [id])
+
+  @@index([deliveryId, returnedAt])
+  @@index([departmentId, returnedAt])
+  @@index([assetId])
+  @@index([supplyId])
+  @@map("returns")
+}
+
+model Loan {
+  id                            String             @id @default(uuid()) @db.Uuid
+  code                          String             @unique @db.VarChar(40)
+  assetId                       String             @db.Uuid
+  employeeId                    String             @db.Uuid
+  departmentId                  String             @db.Uuid
+  previousDepartmentId          String?            @db.Uuid
+  previousResponsibleEmployeeId String?            @db.Uuid
+  deliveredById                 String             @db.Uuid
+  returnedById                  String?            @db.Uuid
+  cancelledById                 String?            @db.Uuid
+  cancelledAt                   DateTime?          @db.Timestamptz(3)
+  deliveredAt                   DateTime           @db.Timestamptz(3)
+  dueAt                         DateTime           @db.Timestamptz(3)
+  returnedAt                    DateTime?          @db.Timestamptz(3)
+  conditionOut                  PhysicalCondition
+  conditionIn                   PhysicalCondition?
+  incident                      String?            @db.Text
+  cancellationReason            String?            @db.Text
+  observations                  String?            @db.Text
+  status                        LoanStatus         @default(ACTIVE)
+  asset                         Asset              @relation(fields: [assetId], references: [id])
+  employee                      Employee           @relation("LoanBorrower", fields: [employeeId], references: [id])
+  department                    Department         @relation("LoanDepartment", fields: [departmentId], references: [id])
+  previousDepartment            Department?        @relation("LoanPreviousDepartment", fields: [previousDepartmentId], references: [id])
+  previousResponsibleEmployee   Employee?          @relation("LoanPreviousResponsible", fields: [previousResponsibleEmployeeId], references: [id])
+  deliveredBy                   User               @relation("LoanDeliveredBy", fields: [deliveredById], references: [id])
+  returnedBy                    User?              @relation("LoanReturnedBy", fields: [returnedById], references: [id])
+  cancelledBy                   User?              @relation("LoanCancelledBy", fields: [cancelledById], references: [id])
+
+  @@index([status, dueAt])
+  @@index([assetId])
+  @@index([departmentId, status])
+  @@index([previousDepartmentId])
+  @@index([previousResponsibleEmployeeId])
+  @@map("loans")
+}
+
+model MaintenanceRecord {
+  id                  String            @id @default(uuid()) @db.Uuid
+  code                String            @unique @db.VarChar(40)
+  assetId             String            @db.Uuid
+  type                String            @db.VarChar(100)
+  failure             String            @db.Text
+  supplierId          String?           @db.Uuid
+  departmentId        String?           @db.Uuid
+  technician          String?           @db.VarChar(180)
+  diagnosis           String?           @db.Text
+  repair              String?           @db.Text
+  result              String?           @db.Text
+  estimatedCost       Decimal           @default(0) @db.Decimal(14, 2)
+  finalCost           Decimal?          @db.Decimal(14, 2)
+  sentAt              DateTime          @db.Timestamptz(3)
+  estimatedReturn     DateTime?         @db.Timestamptz(3)
+  returnedAt          DateTime?         @db.Timestamptz(3)
+  status              MaintenanceStatus @default(REQUESTED)
+  previousAssetStatus AssetStatus
+  requestedById       String            @db.Uuid
+  authorizedById      String?           @db.Uuid
+  cancelledById       String?           @db.Uuid
+  cancellationReason  String?           @db.Text
+  cancelledAt         DateTime?         @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(3)
+  asset               Asset             @relation(fields: [assetId], references: [id])
+  supplier            Supplier?         @relation(fields: [supplierId], references: [id])
+  department          Department?       @relation("MaintenanceDepartment", fields: [departmentId], references: [id])
+  requestedBy         User              @relation("MaintenanceRequestedBy", fields: [requestedById], references: [id])
+  authorizedBy        User?             @relation("MaintenanceAuthorizedBy", fields: [authorizedById], references: [id])
+  cancelledBy         User?             @relation("MaintenanceCancelledBy", fields: [cancelledById], references: [id])
+
+  @@index([assetId, status])
+  @@index([status, estimatedReturn])
+  @@index([departmentId, status])
+  @@map("maintenance_records")
+}
+
+model Disposal {
+  id                  String            @id @default(uuid()) @db.Uuid
+  code                String            @unique @db.VarChar(40)
+  assetId             String            @db.Uuid
+  departmentId        String?           @db.Uuid
+  reason              String            @db.VarChar(180)
+  description         String            @db.Text
+  physicalCondition   PhysicalCondition
+  previousAssetStatus AssetStatus
+  observations        String?           @db.Text
+  resolution          String?           @db.Text
+  status              DisposalStatus    @default(REQUESTED)
+  requestedById       String            @db.Uuid
+  authorizedById      String?           @db.Uuid
+  finalizedById       String?           @db.Uuid
+  requestedAt         DateTime          @default(now()) @db.Timestamptz(3)
+  decidedAt           DateTime?         @db.Timestamptz(3)
+  finalizedAt         DateTime?         @db.Timestamptz(3)
+  asset               Asset             @relation(fields: [assetId], references: [id])
+  department          Department?       @relation("DisposalDepartment", fields: [departmentId], references: [id])
+  requestedBy         User              @relation("DisposalRequestedBy", fields: [requestedById], references: [id])
+  authorizedBy        User?             @relation("DisposalAuthorizedBy", fields: [authorizedById], references: [id])
+  finalizedBy         User?             @relation("DisposalFinalizedBy", fields: [finalizedById], references: [id])
+
+  @@index([assetId, status])
+  @@index([status, requestedAt])
+  @@index([departmentId, status])
+  @@map("disposals")
+}
+
+model PhysicalInventory {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  code               String                  @unique @db.VarChar(40)
+  warehouseId        String?                 @db.Uuid
+  departmentId       String?                 @db.Uuid
+  locationId         String?                 @db.Uuid
+  responsibleId      String                  @db.Uuid
+  authorizedById     String?                 @db.Uuid
+  scheduledAt        DateTime                @db.Timestamptz(3)
+  closedAt           DateTime?               @db.Timestamptz(3)
+  observations       String?                 @db.Text
+  cancellationReason String?                 @db.Text
+  cancelledById      String?                 @db.Uuid
+  cancelledAt        DateTime?               @db.Timestamptz(3)
+  status             PhysicalInventoryStatus @default(DRAFT)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  warehouse          Warehouse?              @relation(fields: [warehouseId], references: [id])
+  department         Department?             @relation(fields: [departmentId], references: [id])
+  location           Location?               @relation(fields: [locationId], references: [id])
+  responsible        User                    @relation("InventoryResponsible", fields: [responsibleId], references: [id])
+  authorizedBy       User?                   @relation("InventoryAuthorizedBy", fields: [authorizedById], references: [id])
+  cancelledBy        User?                   @relation("InventoryCancelledBy", fields: [cancelledById], references: [id])
+  items              PhysicalInventoryItem[]
+
+  @@index([status, scheduledAt])
+  @@index([warehouseId, status])
+  @@index([departmentId, status])
+  @@index([locationId, status])
+  @@map("physical_inventories")
+}
+
+model PhysicalInventoryItem {
+  id                    String             @id @default(uuid()) @db.Uuid
+  physicalInventoryId   String             @db.Uuid
+  assetId               String?            @db.Uuid
+  supplyId              String?            @db.Uuid
+  expectedQuantity      Decimal            @db.Decimal(14, 3)
+  countedQuantity       Decimal            @db.Decimal(14, 3)
+  countedAt             DateTime?          @db.Timestamptz(3)
+  countedById           String?            @db.Uuid
+  unexpectedCode        String?            @db.VarChar(120)
+  unexpectedDescription String?            @db.VarChar(500)
+  condition             PhysicalCondition?
+  observations          String?            @db.Text
+  inventory             PhysicalInventory  @relation(fields: [physicalInventoryId], references: [id], onDelete: Cascade)
+  asset                 Asset?             @relation(fields: [assetId], references: [id])
+  supply                Supply?            @relation(fields: [supplyId], references: [id])
+  countedBy             User?              @relation("InventoryItemCountedBy", fields: [countedById], references: [id])
+
+  @@index([physicalInventoryId])
+  @@map("physical_inventory_items")
+}
+
+model Attachment {
+  id           String         @id @default(uuid()) @db.Uuid
+  kind         AttachmentKind
+  entityType   String         @db.VarChar(80)
+  entityId     String         @db.Uuid
+  storageKey   String         @unique @db.VarChar(500)
+  originalName String         @db.VarChar(255)
+  mimeType     String         @db.VarChar(120)
+  sizeBytes    Int
+  checksum     String         @db.VarChar(128)
+  version      Int            @default(1)
+  uploadedById String         @db.Uuid
+  uploadedAt   DateTime       @default(now()) @db.Timestamptz(3)
+  deletedAt    DateTime?      @db.Timestamptz(3)
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id])
+
+  @@index([entityType, entityId, deletedAt])
+  @@map("attachments")
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  dedupeKey  String?          @unique @db.VarChar(300)
+  userId     String           @db.Uuid
+  type       NotificationType
+  title      String           @db.VarChar(180)
+  message    String           @db.VarChar(700)
+  entityType String?          @db.VarChar(80)
+  entityId   String?          @db.Uuid
+  route      String?          @db.VarChar(250)
+  readAt     DateTime?        @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String?  @db.Uuid
+  action         String   @db.VarChar(120)
+  module         String   @db.VarChar(80)
+  entity         String   @db.VarChar(80)
+  recordId       String?  @db.VarChar(80)
+  previousValues Json?
+  newValues      Json?
+  result         String   @db.VarChar(40)
+  reason         String?  @db.Text
+  ipAddress      String?  @db.VarChar(64)
+  userAgent      String?  @db.VarChar(500)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  user           User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([module, entity, recordId])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(120)
+  value       String   @db.Text
+  description String?  @db.VarChar(500)
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedBy   User?    @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("settings")
+}
+
+model CatalogEntry {
+  id          String         @id @default(uuid()) @db.Uuid
+  group       String         @db.VarChar(80)
+  code        String         @db.VarChar(80)
+  name        String         @db.VarChar(180)
+  description String?        @db.VarChar(500)
+  parentId    String?        @db.Uuid
+  sortOrder   Int            @default(0)
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?      @db.Timestamptz(3)
+  parent      CatalogEntry?  @relation("CatalogEntryTree", fields: [parentId], references: [id])
+  children    CatalogEntry[] @relation("CatalogEntryTree")
+
+  @@unique([group, code])
+  @@unique([group, name])
+  @@index([group, active, sortOrder])
+  @@map("catalog_entries")
+}
+
+model Sequence {
+  id        String   @id @default(uuid()) @db.Uuid
+  prefix    String   @db.VarChar(10)
+  year      Int
+  current   Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([prefix, year])
+  @@map("sequences")
+}
