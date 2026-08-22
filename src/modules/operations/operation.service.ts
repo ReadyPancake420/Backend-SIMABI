@@ -630,11 +630,18 @@ export const cancelLoan = (id: string, reason: string, userId: string) =>
 
 export const requestMaintenance = (input: any, userId: string) =>
   prisma.$transaction(async (tx) => {
-    const [asset, supplier] = await Promise.all([
+    const [asset, supplier, activeMaintenance] = await Promise.all([
       tx.asset.findFirst({ where: { id: input.assetId, deletedAt: null } }),
       input.supplierId
         ? tx.supplier.findFirst({ where: { id: input.supplierId, active: true, deletedAt: null } })
         : null,
+      tx.maintenanceRecord.findFirst({
+        where: {
+          assetId: input.assetId,
+          status: { in: ["REQUESTED", "AUTHORIZED", "IN_PROGRESS"] },
+        },
+        select: { id: true },
+      }),
     ]);
     if (!asset || !["AVAILABLE", "ASSIGNED", "DAMAGED", "IN_REVIEW"].includes(asset.administrativeStatus))
       throw new AppError(
@@ -644,6 +651,8 @@ export const requestMaintenance = (input: any, userId: string) =>
       );
     if (input.supplierId && !supplier)
       throw new AppError(422, "INVALID_SUPPLIER", "El proveedor de mantenimiento no está activo");
+    if (activeMaintenance)
+      throw new AppError(409, "MAINTENANCE_ALREADY_ACTIVE", "El bien ya tiene un mantenimiento activo");
     if (input.estimatedReturn && input.estimatedReturn < input.sentAt)
       throw new AppError(422, "INVALID_DATE_RANGE", "La fecha estimada no puede ser anterior a la salida");
     const code = await nextCode(tx, "MAN");

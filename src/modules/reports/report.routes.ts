@@ -557,7 +557,7 @@ reportRouter.get(
   validate({ params: z.object({ type: types }), query: querySchema }),
   asyncHandler(async (req, res) => {
     const reportType = req.params.type as z.infer<typeof types>;
-    const effectiveQuery = { ...(req.query as unknown as z.infer<typeof querySchema>) };
+    const effectiveQuery = querySchema.parse(req.query);
     if (effectiveQuery.status) {
       const allowed = validStatuses[reportType];
       if (!allowed?.includes(effectiveQuery.status))
@@ -582,13 +582,13 @@ reportRouter.get(
       effectiveQuery.departmentId = req.auth!.departmentId ?? undefined;
     }
     const rows = await dataFor(reportType, effectiveQuery);
-    if (req.query.format === "xlsx") {
+    if (effectiveQuery.format === "xlsx") {
       if (!(req.auth!.permissions.includes("*") || req.auth!.permissions.includes("reports.download")))
         throw new AppError(403, "FORBIDDEN", "No tiene permiso para exportar");
       await sendXlsx(res, reportType, rows);
       return;
     }
-    if (req.query.format === "pdf") {
+    if (effectiveQuery.format === "pdf") {
       if (!(req.auth!.permissions.includes("*") || req.auth!.permissions.includes("reports.download")))
         throw new AppError(403, "FORBIDDEN", "No tiene permiso para exportar");
       const user = await prisma.user.findUnique({

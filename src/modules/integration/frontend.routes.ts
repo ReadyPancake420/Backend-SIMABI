@@ -49,7 +49,7 @@ frontendRouter.get(
         ? prisma.supplier.findMany({ where: { deletedAt: null }, take: 500, orderBy: { tradeName: "asc" } })
         : empty,
       can("departments.view") || can("catalogs.view")
-        ? prisma.department.findMany({ where: { deletedAt: null }, take: 500, orderBy: { name: "asc" } })
+        ? prisma.department.findMany({ take: 500, orderBy: { name: "asc" } })
         : empty,
       can("employees.view") || can("catalogs.view")
         ? prisma.employee.findMany({
@@ -60,19 +60,19 @@ frontendRouter.get(
           })
         : empty,
       can("warehouses.view") || can("catalogs.view")
-        ? prisma.warehouse.findMany({ where: { deletedAt: null }, take: 500, orderBy: { name: "asc" } })
+        ? prisma.warehouse.findMany({ take: 500, orderBy: { name: "asc" } })
         : empty,
       can("locations.view") || can("catalogs.view")
-        ? prisma.location.findMany({ where: { deletedAt: null }, take: 1000, orderBy: { name: "asc" } })
+        ? prisma.location.findMany({ take: 1000, orderBy: { name: "asc" } })
         : empty,
       can("categories.view") || can("catalogs.view")
-        ? prisma.category.findMany({ where: { deletedAt: null }, take: 1000, orderBy: { name: "asc" } })
+        ? prisma.category.findMany({ take: 1000, orderBy: { name: "asc" } })
         : empty,
       can("brands.view") || can("catalogs.view")
-        ? prisma.brand.findMany({ where: { deletedAt: null }, take: 1000, orderBy: { name: "asc" } })
+        ? prisma.brand.findMany({ take: 1000, orderBy: { name: "asc" } })
         : empty,
       can("units.view") || can("catalogs.view")
-        ? prisma.unit.findMany({ where: { deletedAt: null }, take: 500, orderBy: { name: "asc" } })
+        ? prisma.unit.findMany({ take: 500, orderBy: { name: "asc" } })
         : empty,
       can("purchases.view")
         ? prisma.purchase.findMany({
@@ -94,7 +94,13 @@ frontendRouter.get(
       can("inventory.view")
         ? prisma.asset.findMany({
             where: assetScope,
-            include: { category: true, brand: true, warehouse: true, location: true },
+            include: {
+              category: true,
+              brand: true,
+              warehouse: true,
+              location: true,
+              _count: { select: { maintenances: true } },
+            },
             take: 1000,
             orderBy: { inventoryCode: "asc" },
           })
@@ -136,6 +142,11 @@ frontendRouter.get(
       can("disposals.view")
         ? prisma.disposal.findMany({
             where: departmentId ? { departmentId } : {},
+            include: {
+              requestedBy: { select: { id: true, firstName: true, lastName: true } },
+              authorizedBy: { select: { id: true, firstName: true, lastName: true } },
+              finalizedBy: { select: { id: true, firstName: true, lastName: true } },
+            },
             take: 500,
             orderBy: { requestedAt: "desc" },
           })
@@ -143,7 +154,11 @@ frontendRouter.get(
       can("audits.view")
         ? prisma.physicalInventory.findMany({
             where: departmentId ? { departmentId } : {},
-            include: { items: true },
+            include: {
+              responsible: { select: { id: true, firstName: true, lastName: true } },
+              authorizedBy: { select: { id: true, firstName: true, lastName: true } },
+              items: true,
+            },
             take: 500,
             orderBy: { createdAt: "desc" },
           })
@@ -192,6 +207,21 @@ frontendRouter.get(
           return employee;
         });
 
+    const disposalAttachments =
+      can("attachments.view") && disposals.length
+        ? await prisma.attachment.findMany({
+            where: {
+              entityType: "Disposal",
+              entityId: { in: disposals.map((disposal) => disposal.id) },
+              deletedAt: null,
+            },
+            include: {
+              uploadedBy: { select: { id: true, firstName: true, lastName: true } },
+            },
+            orderBy: { uploadedAt: "desc" },
+          })
+        : [];
+
     return ok(res, {
       suppliers,
       departments,
@@ -212,7 +242,12 @@ frontendRouter.get(
         status: effectiveLoanStatus(loan.status, loan.dueAt),
       })),
       maintenances,
-      disposals,
+      disposals: disposals.map((disposal) => ({
+        ...disposal,
+        attachments: disposalAttachments.filter(
+          (attachment) => attachment.entityId === disposal.id,
+        ),
+      })),
       physicalInventories,
       movements,
       auditLogs,

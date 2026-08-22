@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { entrySchema } from "../../src/modules/inventory/inventory.schemas.js";
+import {
+  maintenanceCompleteSchema,
+  maintenanceSchema,
+} from "../../src/modules/operations/operation.schemas.js";
 import { purchaseSchema } from "../../src/modules/purchases/purchase.schemas.js";
 import { assetMachine, purchaseMachine } from "../../src/utils/state-machine.js";
 
@@ -61,5 +65,43 @@ describe("ciclos de vida", () => {
   it("impide entregar bienes en mantenimiento o de baja", () => {
     expect(assetMachine.canMove("IN_MAINTENANCE", "ASSIGNED")).toBe(true);
     expect(assetMachine.canMove("DISPOSED", "ASSIGNED")).toBe(false);
+  });
+});
+
+describe("validaciones de mantenimiento", () => {
+  it("acepta una solicitud y un retorno completos", () => {
+    const assetId = "10000000-0000-4000-8000-000000000001";
+    expect(
+      maintenanceSchema.safeParse({
+        assetId,
+        type: "Correctivo",
+        failure: "El equipo se apaga durante el uso",
+        estimatedCost: 350,
+        sentAt: new Date(),
+        estimatedReturn: new Date(Date.now() + 86_400_000),
+      }).success,
+    ).toBe(true);
+    expect(
+      maintenanceCompleteSchema.safeParse({
+        diagnosis: "Falla en el sistema de ventilación",
+        repair: "Limpieza y reemplazo del ventilador",
+        result: "Pruebas de funcionamiento completadas",
+        finalCost: 325,
+        returnedAt: new Date(),
+        physicalCondition: "GOOD",
+        operational: true,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rechaza una falla demasiado corta y costos negativos", () => {
+    const result = maintenanceSchema.safeParse({
+      assetId: "10000000-0000-4000-8000-000000000001",
+      type: "Correctivo",
+      failure: "Mal",
+      estimatedCost: -1,
+      sentAt: new Date(),
+    });
+    expect(result.success).toBe(false);
   });
 });

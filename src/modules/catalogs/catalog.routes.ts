@@ -126,7 +126,11 @@ for (const [name, definition] of Object.entries(definitions) as [
     asyncHandler(async (req, res) => {
       const { page, pageSize, skip, take } = pagination(req.query);
       const search = typeof req.query.search === "string" ? req.query.search : undefined;
-      const where: Record<string, unknown> = { deletedAt: null };
+      const includeInactive =
+        req.query.includeInactive === "true" || req.query.active === "false";
+      const where: Record<string, unknown> = includeInactive
+        ? {}
+        : { deletedAt: null };
       if (name === "employees" && isDepartmentHead(req)) where.departmentId = req.auth!.departmentId;
       if (req.query.active) where.active = req.query.active === "true";
       else if (req.query.includeInactive !== "true") where.active = true;
